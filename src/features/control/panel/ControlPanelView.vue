@@ -1,45 +1,26 @@
 <template>
-  <v-tooltip
-    :model-value="isOpenTooltip"
-    :location="tooltipLocation"
-    :disabled="true"
-    :contained="true"
+  <div
+    class="control-panel-view"
+    :aria-label="tooltip"
+    :data-tooltip-position="tooltipPosition"
+    :class="{
+      vertical: isVertical,
+      horizontal: isHorizontal,
+      compact: isCompact,
+      disabled: !!disabled,
+    }"
   >
-    <template #activator="{ props: tooltip }">
-      <div
-        class="control-panel-view"
-        v-bind="tooltip"
-        :class="{
-          vertical: isVertical,
-          horizontal: isHorizontal,
-          compact: isCompact,
-          disabled: !!disabled,
-        }"
-        @mouseenter="toggleTooltip(true)"
-        @mouseleave="toggleTooltip(false)"
-        @mousedown="toggleTooltip(false)"
-      >
-        <component
-          :is="component"
-          v-if="component"
-        />
-      </div>
-    </template>
-    <div>
-      <div v-text="controlState.label" />
-      <div
-        v-if="controlDesc"
-        class="control-desc"
-        v-text="controlDesc"
-      />
-    </div>
-  </v-tooltip>
+    <component
+      :is="component"
+      v-if="component"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
 import { useProvideControlStore } from '@/features/control/store/control.store'
 import type { PluggableControl } from '@/features/control/types'
-import {computed, ref, toRefs} from 'vue'
+import { computed, toRefs } from 'vue'
 import { usePanelStore } from '@/features/panel/store/panel.store'
 import { PanelAlignment } from '@/features/panel/constants'
 
@@ -84,15 +65,24 @@ const component = computed(() =>
     : components.getPanelView(),
 )
 
-const isOpenTooltip = ref(false)
-
-function toggleTooltip(state: boolean) {
-  if (isCompact.value) isOpenTooltip.value = state
-}
-
 const controlDesc = computed(() => typeof disabled.value === 'string'
   ? disabled.value
   : controlState.value.desc
+)
+
+// Use Obsidian's own tooltips (driven by aria-label, as setTooltip() does)
+// rather than v-tooltip or a native title attribute: Vuetify overlays don't
+// render in popout windows, and native title tooltips show unreliably there.
+// Only set in the compact (icon-only) layout, where the label isn't visible.
+const tooltip = computed(() =>
+  isCompact.value
+    ? [controlState.value.label, controlDesc.value].filter(Boolean).join('\n')
+    : undefined,
+)
+
+// Place the tooltip on the side away from the panel's edge of the view.
+const tooltipPosition = computed(
+  () => tooltipLocation.value.split(' ')[0] as 'top' | 'bottom' | 'left' | 'right',
 )
 </script>
 
@@ -153,11 +143,5 @@ const controlDesc = computed(() => typeof disabled.value === 'string'
       justify-content: v-bind(justify) !important;
     }
   }
-}
-
-.control-desc {
-  font-size: 0.9em;
-  opacity: 0.8;
-  max-width: 170px;
 }
 </style>
